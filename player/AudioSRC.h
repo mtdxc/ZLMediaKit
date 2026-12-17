@@ -22,10 +22,6 @@ extern "C" {
 }
 #endif
 
-#if defined(_WIN32)
-#pragma comment(lib,"SDL2.lib")
-#endif //defined(_WIN32)
-
 #include "Network/Buffer.h"
 #include "SDLAudioDevice.h"
 
