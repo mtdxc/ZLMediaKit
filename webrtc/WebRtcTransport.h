@@ -450,7 +450,8 @@ public:
     void setIceCandidate(std::vector<SdpAttrCandidate> cands) override;
     void setOriginRtpSdp(const std::string &origin_sdp);
     const RtpExtContext &getExtContext() const;
-
+    // 切换媒体流订阅
+    virtual void subsMedia(int slot, std::string name, TrackType type) {}
     /**
      * 获取所有发送轨道的信息，包括 mid、rtp_id 以及 rtcp 发送统计
      * Get info of all send tracks, including mid, rtp_id and rtcp send statistics

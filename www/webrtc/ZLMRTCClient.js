@@ -9069,6 +9069,7 @@ var ZLMRTCClient = (function (exports) {
 	            this.dispatch(Events$1.WEBRTC_OFFER_ANWSER_EXCHANGE_FAILED, ret);
 	            return;
 	          }
+			  this.id = ret.id;
 	          let anwser = {};
 	          anwser.sdp = ret.sdp;
 	          anwser.type = 'answer';
@@ -9182,6 +9183,7 @@ var ZLMRTCClient = (function (exports) {
 	              this.dispatch(Events$1.WEBRTC_OFFER_ANWSER_EXCHANGE_FAILED, ret);
 	              return;
 	            }
+				this.id = ret.id;
 	            let anwser = {};
 	            anwser.sdp = ret.sdp;
 	            anwser.type = 'answer';

@@ -68,6 +68,7 @@
             <p>
               <label for="method">method:</label>
               <input type="radio" name="method" value="echo" >echo
+              <input type="radio" name="method" value="room" >room
               <input type="radio" name="method" value="talk" >talk
               <input type="radio" name="method" value="push" >push
               <input type="radio" name="method" value="play" checked = true>play
@@ -83,7 +84,17 @@
             </p>
             <button onclick="start()">开始(start)</button>
             <button onclick="stop()">停止(stop)</button>
-
+            <p>
+              <input type="number" id='index' value="0" min="0" step="1" style="width: 50px">
+              <select id='type'>
+                <option value='-1'>none</option>
+                <option value='0'>video</option>
+                <option value='1'>audio</option>
+                <option value='2' selected>both</option>
+              </select>
+              <input type="text" id='name'>
+              <button onclick="subsMedia()">subsMedia</button>
+            </p>
             <p>
               <label for="msgsend">msgsend:</label>
               <input type="text" id='msgsend' value="hello word !">
@@ -126,7 +137,7 @@
       
       const searchParams = new URL(document.location.href).searchParams;
       let type = searchParams.get('type');
-      if (!['echo','push','play'].includes(type)) {
+      if (!['echo','room','push','play'].includes(type)) {
         type = 'play';
       }
       recvOnly = type === 'play';
@@ -347,7 +358,32 @@
           player.closeDataChannel();
         }
       }
-
+      async function subsMedia() {
+          let name = document.getElementById('name').value.trim();
+          if (!player || !player.id || !name) {
+              return;
+          }
+          try {
+              const url = new URL('/index/api/subsMedia', player.options.zlmsdpUrl);
+              url.searchParams.set('id', player.id);
+              url.searchParams.set('index', document.getElementById('index').value);
+              url.searchParams.set('name', name);
+              url.searchParams.set('type', document.getElementById('type').value);
+              const response = await fetch(url.toString(), { method: 'GET' });
+              const body = await response.text();
+              if (!response.ok) {
+                  throw new Error(body || `HTTP ${response.status}`);
+              }
+              if (body && response.headers.get('content-type')?.includes('application/json')) {
+                  const result = JSON.parse(body);
+                  if (result.code !== 0) {
+                      throw new Error(result.msg || `API code ${result.code}`);
+                  }
+              }
+          } catch (error) {
+              console.error('subsMedia error:', error);
+          }
+      }
       function on_click_to_play(app, stream) {
         console.log(`on_click_to_play: ${app}/${stream}`);
         var url = `${document.location.protocol}//${window.location.host}/index/api/webrtc?app=${app}&stream=${stream}&type=play`;

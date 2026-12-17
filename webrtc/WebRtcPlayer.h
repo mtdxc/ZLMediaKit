@@ -146,13 +146,17 @@ protected:
     void onStartWebRTC() override;
     void onDestory() override;
     void onRtcConfigure(RtcConfigure &configure) const override;
-
+    
 private:
     WebRtcPlayer(const toolkit::EventPoller::Ptr &poller, const RtspMediaSource::Ptr &src, const MediaInfo &info);
 
     void sendConfigFrames(const RtpPacket::Ptr &packet);
-
+    void setSrc(const RtspMediaSource::Ptr &src);
+    void subsMedia(int slot, std::string name, TrackType type) override;
 private:
+    TrackType _type = TrackMax;
+    bool recvAudio() const { return _type != TrackVideo && _type != TrackInvalid; }
+    bool recvVideo() const { return _type != TrackAudio && _type != TrackInvalid; }
     // 媒体相关元数据  [AUTO-TRANSLATED:f4cf8045]
     // Media related metadata
     MediaInfo _media_info;

@@ -60,11 +60,11 @@ protected:
     // Get packet loss rate
     float getLossRate(MediaSource &sender,TrackType type) override;
 
-private:
+//private:
     WebRtcPusher(const toolkit::EventPoller::Ptr &poller, const RtspMediaSource::Ptr &src,
                  const std::shared_ptr<void> &ownership, const MediaInfo &info, const ProtocolOption &option);
 
-private:
+//private:
     bool _simulcast = false;
     // 断连续推延时  [AUTO-TRANSLATED:13ad578a]
     // Discontinuous pushing delay

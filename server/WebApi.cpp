@@ -2295,6 +2295,30 @@ void installWebApi() {
             invoker(406, headerOut, ex.what());
         }
     });
+    api_regist("/index/api/subsMedia", [](API_ARGS_MAP_ASYNC) {
+        CHECK_ARGS("id", "index", "name");
+        auto obj = WebRtcTransportManager::Instance().getItem(allArgs["id"]);
+        if (!obj) {
+            invoker(404, headerOut, "id not found");
+            return;
+        }
+
+        try {
+            int type = TrackMax;
+            if (allArgs["type"]) {
+                type = std::stoi(allArgs["type"]);
+            }
+            int index = std::stoi(allArgs["index"]);
+            std::string name = allArgs["name"];
+            obj->getPoller()->async([=]() {
+                obj->subsMedia(index, name, (TrackType)type);
+            });
+            invoker(200, headerOut, "");
+        }
+        catch (std::exception &ex) {
+            invoker(406, headerOut, ex.what());
+        }
+    });
     api_regist(delete_webrtc_url, [](API_ARGS_MAP_ASYNC) {
         CHECK_ARGS("id", "token");
         CHECK(allArgs.parser.method() == "DELETE", "http method is not DELETE: " + allArgs.parser.method());

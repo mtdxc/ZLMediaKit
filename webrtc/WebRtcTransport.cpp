@@ -25,6 +25,7 @@
 #include "Rtsp/RtpReceiver.h"
 #include "WebRtcTransport.h"
 
+#include "WebRtcRoomPeer.h"
 #include "WebRtcEchoTest.h"
 #include "WebRtcPlayer.h"
 #include "WebRtcPusher.h"
@@ -2319,12 +2320,18 @@ static void registerWebrtcPluginOnce() {
         // Enable echo plugin only in debug mode
         WebRtcPluginManager::Instance().registerPlugin("echo", echo_plugin);
 #endif
+        WebRtcPluginManager::Instance().registerPlugin("room", push_plugin<WebRtcRoomPeer>);
         WebRtcPluginManager::Instance().registerPlugin("push", push_plugin<WebRtcPusher>);
         WebRtcPluginManager::Instance().registerPlugin("play", play_plugin<WebRtcPlayer>);
         WebRtcPluginManager::Instance().registerPlugin("talk", play_plugin<WebRtcTalk>);
 
         WebRtcPluginManager::Instance().setListener([](SocketHelper &sender, const std::string &type, const WebRtcArgs &args, const WebRtcInterface &rtc) {
             setWebRtcArgs(args, const_cast<WebRtcInterface &>(rtc));
+            if (type == "room") {
+                int nAudio = args["audio"] ? (int)args["audio"] : 1;
+                int nVideo = args["video"] ? (int)args["video"] : 1;
+                ((WebRtcRoomPeer&)rtc).setRecvSlots(nAudio, nVideo);
+            }
         });
     });
 }

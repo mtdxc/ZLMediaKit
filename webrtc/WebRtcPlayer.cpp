@@ -268,6 +268,100 @@ WebRtcPlayer::WebRtcPlayer(const EventPoller::Ptr &poller,
     _bfilter = std::make_shared<H264BFrameFilter>();
 }
 
+void WebRtcPlayer::setSrc(const RtspMediaSource::Ptr &playSrc) {
+    _play_src = playSrc;
+    playSrc->pause(false);
+    clearSendRtpMap();
+    _reader = playSrc->getRing()->attach(getPoller(), true);
+    weak_ptr<WebRtcPlayer> weak_self = static_pointer_cast<WebRtcPlayer>(shared_from_this());
+    weak_ptr<Session> weak_session = static_pointer_cast<Session>(getSession());
+    _reader->setGetInfoCB([weak_session]() {
+        Any ret;
+        ret.set(static_pointer_cast<Session>(weak_session.lock()));
+        return ret;
+    });
+    _reader->setReadCB([weak_self](const RtspMediaSource::RingDataType &pkt) {
+        auto strong_self = weak_self.lock();
+        if (!strong_self) {
+            return;
+        }
+
+        if (strong_self->_send_config_frames_once && !pkt->empty() && strong_self->recvVideo()) {
+            const auto &first_rtp = pkt->front();
+            strong_self->sendConfigFrames(first_rtp);
+            strong_self->_send_config_frames_once = false;
+        }
+
+        size_t i = 0;
+        pkt->for_each([&](const RtpPacket::Ptr &rtp) {
+            switch (rtp->type) {
+            case TrackVideo:
+                if (!strong_self->recvVideo()) {
+                    break;
+                }
+                if (strong_self->_bfliter_flag && strong_self->_bfilter->isSupportCodec(strong_self->_video_codec)) {
+                    auto rtp_filter = strong_self->_bfilter->processPacket(rtp, strong_self->_video_codec);
+                    if (rtp_filter) {
+                        strong_self->onSendRtp(rtp_filter, ++i == pkt->size());
+                    }
+                }
+                else{
+                    strong_self->onSendRtp(rtp, ++i == pkt->size());
+                }
+                break;
+            case TrackAudio:
+                if (!strong_self->recvAudio()) {
+                    break;
+                }
+                strong_self->onSendRtp(rtp, ++i == pkt->size());
+                break;
+            default:
+                break;
+            }
+        });
+    });
+    _reader->setDetachCB([weak_self]() {
+        auto strong_self = weak_self.lock();
+        if (!strong_self) {
+            return;
+        }
+        strong_self->onShutdown(SockException(Err_shutdown, "rtsp ring buffer detached"));
+    });
+
+    _reader->setMessageCB([weak_self](const toolkit::Any &data) {
+        auto strong_self = weak_self.lock();
+        if (!strong_self) {
+            return;
+        }
+        if (data.is<Buffer>()) {
+            auto &buffer = data.get<Buffer>();
+            // PPID 51: 文本string  [AUTO-TRANSLATED:69a8cf81]
+            // PPID 51: Text string
+            // PPID 53: 二进制  [AUTO-TRANSLATED:faf00c3e]
+            // PPID 53: Binary
+            strong_self->sendDatachannel(0, 51, buffer.data(), buffer.size());
+        } else {
+            WarnL << "Send unknown message type to webrtc player: " << data.type_name();
+        }
+    });
+}
+
+void WebRtcPlayer::subsMedia(int slot, std::string name, TrackType type) {
+    MediaInfo info = _media_info;
+    info.stream = name;
+    _type = type;
+    InfoL << _media_info.shortUrl() << " receive slot " << slot << " with name " << name << " type " << (int)type;
+    std::weak_ptr<WebRtcPlayer> weak_self = std::static_pointer_cast<WebRtcPlayer>(shared_from_this());
+    MediaSource::findAsync(info, getSession(), [weak_self, slot, type](const MediaSource::Ptr &src) {
+        if (!src) return ;
+        auto strong_self = weak_self.lock();
+        if (!strong_self) {
+            return;
+        }
+        strong_self->setSrc(std::dynamic_pointer_cast<RtspMediaSource>(src));
+    });
+}
+
 void WebRtcPlayer::onStartWebRTC() {
     auto playSrc = _play_src.lock();
     if (!playSrc) {
@@ -278,69 +372,10 @@ void WebRtcPlayer::onStartWebRTC() {
     setOriginRtpSdp(playSrc->getSdp());
 
     if (canSendRtp()) {
-        playSrc->pause(false);
-        _reader = playSrc->getRing()->attach(getPoller(), true);
-        weak_ptr<WebRtcPlayer> weak_self = static_pointer_cast<WebRtcPlayer>(shared_from_this());
-        weak_ptr<Session> weak_session = static_pointer_cast<Session>(getSession());
-        _reader->setGetInfoCB([weak_session]() {
-            Any ret;
-            ret.set(static_pointer_cast<Session>(weak_session.lock()));
-            return ret;
-        });
-        _reader->setReadCB([weak_self](const RtspMediaSource::RingDataType &pkt) {
-            auto strong_self = weak_self.lock();
-            if (!strong_self) {
-                return;
-            }
-
-            if (strong_self->_send_config_frames_once && !pkt->empty()) {
-                const auto &first_rtp = pkt->front();
-                strong_self->sendConfigFrames(first_rtp);
-                strong_self->_send_config_frames_once = false;
-            }
-
-            size_t i = 0;
-            pkt->for_each([&](const RtpPacket::Ptr &rtp) {
-                if (strong_self->_bfliter_flag) {
-                    if (TrackVideo == rtp->type && strong_self->_bfilter->isSupportCodec(strong_self->_video_codec)) {
-                        auto rtp_filter = strong_self->_bfilter->processPacket(rtp, strong_self->_video_codec);
-                        if (rtp_filter) {
-                            strong_self->onSendRtp(rtp_filter, ++i == pkt->size());
-                        }
-                    } else {
-                        strong_self->onSendRtp(rtp, ++i == pkt->size());
-                    }
-                } else {
-                    strong_self->onSendRtp(rtp, ++i == pkt->size());
-                }
-            });
-        });
-        _reader->setDetachCB([weak_self]() {
-            auto strong_self = weak_self.lock();
-            if (!strong_self) {
-                return;
-            }
-            strong_self->onShutdown(SockException(Err_shutdown, "rtsp ring buffer detached"));
-        });
-
-        _reader->setMessageCB([weak_self](const toolkit::Any &data) {
-            auto strong_self = weak_self.lock();
-            if (!strong_self) {
-                return;
-            }
-            if (data.is<Buffer>()) {
-                auto &buffer = data.get<Buffer>();
-                // PPID 51: 文本string  [AUTO-TRANSLATED:69a8cf81]
-                // PPID 51: Text string
-                // PPID 53: 二进制  [AUTO-TRANSLATED:faf00c3e]
-                // PPID 53: Binary
-                strong_self->sendDatachannel(0, 51, buffer.data(), buffer.size());
-            } else {
-                WarnL << "Send unknown message type to webrtc player: " << data.type_name();
-            }
-        });
+        setSrc(playSrc);
     }
 }
+
 void WebRtcPlayer::onDestory() {
     auto duration = getDuration();
     auto bytes_usage = getBytesUsage();
