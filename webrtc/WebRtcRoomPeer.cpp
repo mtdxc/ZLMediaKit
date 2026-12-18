@@ -17,12 +17,16 @@ void WebRtcRoomPeer::onRtcConfigure(RtcConfigure &configure) const {
 
 void WebRtcRoomPeer::subsMedia(int slot, std::string name, TrackType type) {
     int maxSlots = std::max<int>(audio_recv_slots_, video_recv_slots_);
-    if (slot < 0 || slot >= maxSlots) {
+    if (slot < 0 || slot >= maxSlots || !answerSdp()) {
         return;
     }
     if (type == TrackAudio && name == "audio_mixer") {
-        if (!_audio_mixer) {
-            _audio_mixer = AudioMixer::getOrCreate(_media_info.app, slot);
+        auto audio = _push_src->getTrack(TrackAudio);
+        if (!audio) {
+            return;
+        }
+        _audio_mixer = AudioMixer::getOrCreate(_media_info.app, audio->getCodecId(), slot);
+        if (_audio_mixer) {
             std::weak_ptr<WebRtcRoomPeer> weak_self = std::static_pointer_cast<WebRtcRoomPeer>(shared_from_this());
             _audio_mixer->setFrameCb(_media_info.app, [weak_self](const RtpPacket::Ptr &frame) {
                 auto strong_self = weak_self.lock();
@@ -32,6 +36,7 @@ void WebRtcRoomPeer::subsMedia(int slot, std::string name, TrackType type) {
                 strong_self->onSendRtp(frame, true);
             });
         }
+        return ;
     }
     if (_readers.size() < maxSlots) {
         _readers.resize(maxSlots);

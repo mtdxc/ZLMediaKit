@@ -87,7 +87,7 @@ public:
 
     // Throws std::length_error if the RTP packet cannot fit the 16-bit RTSP length field.
     RtpPacket::Ptr makeRtp(TrackType type,const void *data, size_t len, bool mark, uint64_t stamp);
-
+    void fillRtp(RtpHeader* header, uint64_t stamp);
 private:
     uint8_t _pt;
     uint8_t _interleaved;
