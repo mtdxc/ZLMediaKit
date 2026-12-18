@@ -25,7 +25,7 @@ void WebRtcRoomPeer::subsMedia(int slot, std::string name, TrackType type) {
         if (!audio) {
             return;
         }
-        _audio_mixer = AudioMixer::getOrCreate(_media_info.app, audio->getCodecId(), slot);
+        _audio_mixer = AudioMixer::getOrCreate(_media_info.app, slot);
         if (_audio_mixer) {
             std::weak_ptr<WebRtcRoomPeer> weak_self = std::static_pointer_cast<WebRtcRoomPeer>(shared_from_this());
             _audio_mixer->setFrameCb(_media_info.app, [weak_self](const RtpPacket::Ptr &frame) {
@@ -34,7 +34,7 @@ void WebRtcRoomPeer::subsMedia(int slot, std::string name, TrackType type) {
                     return;
                 }
                 strong_self->onSendRtp(frame, true);
-            });
+            }, audio->getCodecId());
         }
         return ;
     }
