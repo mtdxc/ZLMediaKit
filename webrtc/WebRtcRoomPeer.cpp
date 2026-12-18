@@ -20,6 +20,19 @@ void WebRtcRoomPeer::subsMedia(int slot, std::string name, TrackType type) {
     if (slot < 0 || slot >= maxSlots) {
         return;
     }
+    if (type == TrackAudio && name == "audio_mixer") {
+        if (!_audio_mixer) {
+            _audio_mixer = AudioMixer::getOrCreate(_media_info.app, slot);
+            std::weak_ptr<WebRtcRoomPeer> weak_self = std::static_pointer_cast<WebRtcRoomPeer>(shared_from_this());
+            _audio_mixer->setFrameCb(_media_info.app, [weak_self](const RtpPacket::Ptr &frame) {
+                auto strong_self = weak_self.lock();
+                if (!strong_self) {
+                    return;
+                }
+                strong_self->onSendRtp(frame, true);
+            });
+        }
+    }
     if (_readers.size() < maxSlots) {
         _readers.resize(maxSlots);
     }
@@ -76,12 +89,15 @@ void WebRtcRoomPeer::onRecvRtp(MediaTrack &track, const std::string &rid, RtpPac
     WebRtcPusher::onRecvRtp(track, rid, rtp);
     if (track.media && TrackAudio == track.media->type) {
         // Handle audio RTP packets
-        GET_CONFIG(bool, dump, "Rtc.DumpAudioLevel");
-        auto ext = getExtContext().getRtpExt(RtpExtType::ssrc_audio_level);
-        if (ext && dump) {
-            bool vad;
-            int level = ext.getAudioLevel(&vad);
-            InfoL << _media_info.shortUrl() << "Received audio packet vad=" << vad << " level=" << level;
+        if (auto mixer = AudioMixer::getInstance(_media_info.app)) {
+            auto ext = getExtContext().getRtpExt(RtpExtType::ssrc_audio_level);
+            if (ext) {
+                bool vad = false;
+                auto level = ext.getAudioLevel(&vad);
+                rtp->audio_level = level;
+                rtp->codec_id = getCodecId(track.plan_rtp->codec);
+                mixer->inputFrame(_media_info.app, rtp);
+            }
         }
         // onSendRtp(rtp, true);
     }

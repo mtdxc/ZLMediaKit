@@ -710,6 +710,8 @@ void RtpPacket::clone(const RtpPacket &that) {
     sample_rate = that.sample_rate;
     ntp_stamp = that.ntp_stamp;
     track_index = that.track_index;
+    audio_level = that.audio_level;
+    codec_id = that.codec_id;
     assign(that.data(), that.size());
 }
 

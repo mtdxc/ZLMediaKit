@@ -199,7 +199,8 @@ public:
     uint64_t ntp_stamp;
 
     int track_index;
-
+    uint8_t audio_level = 127;
+    CodecId codec_id;
     static Ptr create();
     void clone(const RtpPacket &that);
 

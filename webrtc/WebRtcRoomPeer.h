@@ -1,5 +1,6 @@
 #include "WebRtcPusher.h"
 #include "Rtsp/RtspMediaSource.h"
+#include "AudioMixer.h"
 namespace mediakit {
 
 class WebRtcRoomPeer : public WebRtcPusher {
@@ -36,6 +37,7 @@ protected:
     int video_recv_slots_ = 1;
     int audio_recv_slots_ = 1;
     std::vector<RtspMediaSource::RingType::RingReader::Ptr> _readers;
+    AudioMixer::Ptr _audio_mixer;
 };
 
 } // namespace mediakit
